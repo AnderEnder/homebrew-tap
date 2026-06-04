@@ -55,8 +55,10 @@ fallback, not the steady state.
 ### In the tap
 
 `scripts/update-formula.sh <formula> <tag>` retargets every download URL to the
-new tag (which bumps the scanned version) and recomputes all four `sha256`
-checksums by downloading the published assets:
+new tag, keeps the `version` stanza in sync, and recomputes each `sha256` by
+downloading the published assets (verifying every checksum was rewritten). It
+derives the repo and asset list from the formula's own `url` lines, so it needs
+no per-tool config:
 
 ```sh
 scripts/update-formula.sh rss-cli v0.1.1
@@ -110,11 +112,10 @@ scripts/new-formula.sh s3find-rs AnderEnder/s3find-rs s3find v0.5.0
 Then:
 
 1. Set a real `desc` in the generated formula.
-2. Register the tool in `scripts/update-formula.sh` (the script prints the exact
-   `case` line to paste).
-3. Add the `notify-tap` step above to that tool's release workflow.
+2. Add the `notify-tap` step above to that tool's release workflow.
 
-From then on, automation covers it.
+That's it — `update-formula.sh` needs no registration; it derives the repo and
+assets from the formula's `url` lines. From then on, automation covers it.
 
 ## CI
 

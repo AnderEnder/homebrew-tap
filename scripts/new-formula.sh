@@ -10,8 +10,8 @@
 # The version is declared explicitly: Homebrew mis-parses it from x86_64 asset
 # names (rss-x86_64-osx.tar.gz -> "64-osx"), so it can't be inferred from the
 # per-arch URLs. CI audits with `--except=version`; the `test` block verifies it.
-# Afterwards: set `desc`, then register the tool in scripts/update-formula.sh
-# (the exact line to paste is printed at the end).
+# Afterwards just set a real `desc` — scripts/update-formula.sh needs no per-tool
+# registration; it derives everything from the formula's url lines.
 #
 # Requires: bash, perl, curl, shasum.
 set -euo pipefail
@@ -76,6 +76,5 @@ RUBY
 echo "Wrote ${out}" >&2
 echo "Next steps:" >&2
 echo "  1. Set a real \`desc\` in ${out}" >&2
-echo "  2. Register the tool in scripts/update-formula.sh (add a case arm):" >&2
-echo "       ${formula}) repo=\"${repo}\" bin=\"${bin}\" ;;" >&2
-echo "  3. Add the notify-tap dispatch step to ${repo}'s release workflow (see README)." >&2
+echo "  2. Add the notify-tap dispatch step to ${repo}'s release workflow (see README)." >&2
+echo "     (No update-formula.sh registration needed — it self-derives from the URLs.)" >&2
