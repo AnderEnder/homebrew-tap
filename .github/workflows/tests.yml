@@ -1,0 +1,47 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A tap repo is not a "tap" until Homebrew can resolve it by name, so each job
+# symlinks the checkout into Homebrew's Taps directory. Then every formula is
+# linted, audited, installed, and tested — by name — on the three platforms the
+# release assets target (arm macOS, intel macOS, x86_64 Linux).
+jobs:
+  test-bot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-13, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Homebrew/actions/setup-homebrew@master
+
+      - name: Register the checkout as a tap
+        run: |
+          tap_dir="$(brew --repository)/Library/Taps/anderender/homebrew-tap"
+          mkdir -p "$(dirname "$tap_dir")"
+          ln -s "$GITHUB_WORKSPACE" "$tap_dir"
+          brew tap
+
+      - name: Style
+        run: brew style anderender/tap
+
+      - name: Audit, install & test every formula
+        run: |
+          shopt -s nullglob
+          for f in Formula/*.rb; do
+            name="anderender/tap/$(basename "$f" .rb)"
+            echo "::group::$name"
+            brew audit --strict --online "$name"
+            brew install --formula --verbose "$name"
+            brew test --verbose "$name"
+            echo "::endgroup::"
+          done

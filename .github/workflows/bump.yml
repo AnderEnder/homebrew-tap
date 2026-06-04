@@ -1,0 +1,79 @@
+name: bump
+
+# Two ways in:
+#   * repository_dispatch (type: release) — fired by a tool's release workflow
+#     after it uploads assets (see README "Wiring upstream").
+#   * workflow_dispatch — run it by hand from the Actions tab, passing formula + tag.
+on:
+  repository_dispatch:
+    types: [release]
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: "Formula name (e.g. rss-cli)"
+        required: true
+      tag:
+        description: "Release tag (e.g. v0.1.1)"
+        required: true
+
+# create-pull-request needs to push a branch and open a PR. This also requires
+# the repo setting Settings → Actions → General → "Allow GitHub Actions to
+# create and approve pull requests" to be enabled (cannot be set from a file).
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Normalize the two trigger shapes into a single set of outputs. Values
+      # are read from the environment (never interpolated into the shell) so a
+      # crafted dispatch payload cannot inject commands.
+      - name: Resolve formula and tag
+        id: vars
+        env:
+          DISPATCH_FORMULA: ${{ github.event.client_payload.formula }}
+          DISPATCH_TAG: ${{ github.event.client_payload.tag }}
+          INPUT_FORMULA: ${{ inputs.formula }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          formula="${DISPATCH_FORMULA:-$INPUT_FORMULA}"
+          tag="${DISPATCH_TAG:-$INPUT_TAG}"
+          if [ -z "$formula" ] || [ -z "$tag" ]; then
+            echo "::error::formula and tag are both required" >&2
+            exit 1
+          fi
+          {
+            echo "formula=$formula"
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Update formula
+        env:
+          FORMULA: ${{ steps.vars.outputs.formula }}
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: scripts/update-formula.sh "$FORMULA" "$TAG"
+
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          # A PAT is required here, NOT the default GITHUB_TOKEN: PRs opened with
+          # GITHUB_TOKEN do not trigger other workflows, so tests.yml (on:
+          # pull_request) would skip every automated bump PR — the exact PRs that
+          # most need the install/checksum gate before merge.
+          token: ${{ secrets.BUMP_PR_TOKEN }}
+          branch: "bump/${{ steps.vars.outputs.formula }}-${{ steps.vars.outputs.tag }}"
+          delete-branch: true
+          title: "${{ steps.vars.outputs.formula }} ${{ steps.vars.outputs.version }}"
+          commit-message: "${{ steps.vars.outputs.formula }} ${{ steps.vars.outputs.version }}"
+          body: |
+            Automated bump of `${{ steps.vars.outputs.formula }}` to `${{ steps.vars.outputs.tag }}`.
+
+            - download URLs retargeted to `${{ steps.vars.outputs.tag }}`
+            - all four `sha256` checksums recomputed from the published release assets
+
+            CI (`tests.yml`) installs and tests the formula on macOS + Linux before this can merge.
