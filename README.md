@@ -2,8 +2,8 @@
 
 A [Homebrew](https://brew.sh) tap for the CLI tools published under
 [github.com/AnderEnder](https://github.com/AnderEnder). Formulae install
-**prebuilt release binaries** — no Rust toolchain required — on macOS (Apple
-Silicon + Intel) and Linux (arm64 + x86_64).
+**prebuilt release binaries** — no Rust toolchain required — on macOS, both
+Apple Silicon and Intel.
 
 ## Install
 
@@ -35,14 +35,17 @@ brew uninstall rss-cli && brew untap AnderEnder/tap
 
 ## How it works
 
-Every tool ships release assets named `<binary>-<arch>-<os>.tar.gz`, with
-`arch ∈ {aarch64, x86_64}` and `os ∈ {osx, linux}`. Each archive contains the
-bare executable at its root. Formulae therefore select the right asset with
-`on_macos`/`on_linux` × `on_arm`/`on_intel` and `bin.install "<binary>"`.
+Every tool ships macOS release assets named `<binary>-<arch>-osx.tar.gz`, with
+`arch ∈ {aarch64, x86_64}`. Each archive contains the bare executable at its
+root. Formulae therefore select the right asset with `on_macos` × `on_arm`/
+`on_intel` and `bin.install "<binary>"`.
 
-Formulae intentionally carry **no `version` stanza** — Homebrew scans the
-version from the tag in the download URL, so the version can never drift from
-the URL, and `brew audit --strict` stays clean.
+Formulae **declare `version` explicitly.** Homebrew mis-parses the version from
+x86_64 asset names (e.g. `rss-x86_64-osx.tar.gz` → `64-osx`), so it cannot be
+inferred from the per-arch URLs — without a `version` stanza, Intel Macs would
+report a garbage version and never upgrade. CI audits with `--except=version`
+to skip the resulting (false-positive) "redundant version" check; the `test`
+block re-verifies the declared version against `<binary> --version`.
 
 ## Updating a formula (automated)
 
@@ -116,15 +119,15 @@ From then on, automation covers it.
 ## CI
 
 `.github/workflows/tests.yml` runs on every push to `main` and every PR. On
-arm macOS, Intel macOS, and x86_64 Linux it registers the checkout as a tap and,
-for every formula, runs `brew style`, `brew audit --strict --online`,
+arm macOS and Intel macOS it registers the checkout as a tap and, for every
+formula, runs `brew style`, `brew audit --strict --online --except=version`,
 `brew install`, and `brew test`.
 
 Local pre-merge checks:
 
 ```sh
 brew style AnderEnder/tap
-brew audit --strict --online AnderEnder/tap/rss-cli
+brew audit --strict --online --except=version AnderEnder/tap/rss-cli
 brew install --formula --verbose AnderEnder/tap/rss-cli
 brew test AnderEnder/tap/rss-cli
 ```

@@ -10,19 +10,19 @@ permissions:
 
 # A tap repo is not a "tap" until Homebrew can resolve it by name, so each job
 # symlinks the checkout into Homebrew's Taps directory. Then every formula is
-# linted, audited, installed, and tested — by name — on the three platforms the
-# release assets target (arm macOS, intel macOS, x86_64 Linux).
+# linted, audited, installed, and tested — by name — on the macOS targets the
+# release assets support (Apple Silicon + Intel).
 jobs:
   test-bot:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-13, ubuntu-latest]
+        os: [macos-14, macos-13]   # arm macOS, intel macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: Homebrew/actions/setup-homebrew@master
+      - uses: Homebrew/actions/setup-homebrew@main
 
       - name: Register the checkout as a tap
         run: |
@@ -40,7 +40,10 @@ jobs:
           for f in Formula/*.rb; do
             name="anderender/tap/$(basename "$f" .rb)"
             echo "::group::$name"
-            brew audit --strict --online "$name"
+            # --except=version skips the "redundant version" false-positive: our
+            # per-arch URLs can't be reliably version-scanned (x86_64 -> "64-*"),
+            # so version is declared explicitly. The `test` block verifies it.
+            brew audit --strict --online --except=version "$name"
             brew install --formula --verbose "$name"
             brew test --verbose "$name"
             echo "::endgroup::"

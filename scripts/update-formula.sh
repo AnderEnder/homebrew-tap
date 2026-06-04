@@ -52,7 +52,7 @@ perl -i -pe 's{^(\s*version\s+")[^"]*(")}{${1}'"${version}"'${2}}' "${file}"
 
 # 3) Recompute each sha256 from the freshly published asset and rewrite the
 #    sha256 line that immediately follows that asset's url line.
-for triple in aarch64-osx x86_64-osx aarch64-linux x86_64-linux
+for triple in aarch64-osx x86_64-osx
 do
   asset="${bin}-${triple}.tar.gz"
   url="https://github.com/${repo}/releases/download/${tag}/${asset}"
